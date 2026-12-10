@@ -32,14 +32,38 @@ final class FlowContext {
     }
   }
 
-  func update(with response: VerifyResponse) async throws {
-    cache.update(with: response)
+  func signIn(identifier: FlowIdentifier) async throws -> SignInResponse {
+    let response = try await withChallengeToken { challengeToken in
+      try await api.signIn(challengeToken: challengeToken, identifier: identifier)
+    }
 
-    guard response.action.state == .challengeSucceeded, let codeVerifier = cache.codeVerifier else {
+    try await update(action: response.action, challengeToken: response.challengeToken)
+
+    return response
+  }
+
+  func signUp(identifier: FlowIdentifier) async throws -> SignInResponse {
+    let response = try await withChallengeToken { challengeToken in
+      try await api.signUp(challengeToken: challengeToken, identifier: identifier)
+    }
+
+    try await update(action: response.action, challengeToken: response.challengeToken)
+
+    return response
+  }
+
+  func update(with response: VerifyResponse) async throws {
+    try await update(action: response.action, challengeToken: response.challengeToken)
+  }
+
+  private func update(action: FlowAction, challengeToken: String) async throws {
+    cache.update(action: action, challengeToken: challengeToken)
+
+    guard action.state == .challengeSucceeded, let codeVerifier = cache.codeVerifier else {
       return
     }
 
-    let verifyResponse = try await api.verify(challengeToken: response.challengeToken, codeVerifier: codeVerifier)
+    let verifyResponse = try await api.verify(challengeToken: challengeToken, codeVerifier: codeVerifier)
 
     guard let tokens = verifyResponse.session else {
       throw AuthsignalError.unexpected(code: "session_unavailable", message: "The flow completed without a session.")

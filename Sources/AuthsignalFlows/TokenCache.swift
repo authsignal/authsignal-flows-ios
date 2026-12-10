@@ -17,9 +17,9 @@ public class TokenCache {
 
   public static let shared = TokenCache()
 
-  func update(with response: VerifyResponse) {
-    challengeToken = response.challengeToken
-    isCompleted = response.action.state == .challengeSucceeded
+  func update(action: FlowAction, challengeToken: String) {
+    self.challengeToken = challengeToken
+    isCompleted = action.state == .challengeSucceeded
   }
 
   func requireChallengeToken() throws -> String {
