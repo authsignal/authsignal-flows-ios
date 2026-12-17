@@ -30,6 +30,8 @@ public actor AuthsignalSession {
   public func revoke() async {
     _ = try? await refreshTask?.value
 
+    TokenCache.shared.clear()
+
     guard let storedSession = store.load() else {
       return
     }

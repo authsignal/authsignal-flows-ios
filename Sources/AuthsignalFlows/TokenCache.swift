@@ -22,6 +22,12 @@ public class TokenCache {
     isCompleted = action.state == .challengeSucceeded
   }
 
+  func clear() {
+    _challengeToken = nil
+    codeVerifier = nil
+    isCompleted = false
+  }
+
   func requireChallengeToken() throws -> String {
     guard let challengeToken else {
       Logger.error("Error: A challenge token has not been set. Call 'setChallengeToken' first.")

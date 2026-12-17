@@ -3,8 +3,6 @@ import Foundation
 import Security
 
 final class FlowContext {
-  private static let actionCode = "signInOrSignUpV2"
-
   private let api: FlowApiClient
   private let clientId: String?
   private let session: AuthsignalSession
@@ -33,9 +31,9 @@ final class FlowContext {
   }
 
   func signIn(identifier: FlowIdentifier) async throws -> SignInResponse {
-    let response = try await withChallengeToken { challengeToken in
-      try await api.signIn(challengeToken: challengeToken, identifier: identifier)
-    }
+    let challengeToken = try await newChallengeToken()
+
+    let response = try await api.signIn(challengeToken: challengeToken, identifier: identifier)
 
     try await update(action: response.action, challengeToken: response.challengeToken)
 
@@ -43,9 +41,9 @@ final class FlowContext {
   }
 
   func signUp(identifier: FlowIdentifier) async throws -> SignInResponse {
-    let response = try await withChallengeToken { challengeToken in
-      try await api.signUp(challengeToken: challengeToken, identifier: identifier)
-    }
+    let challengeToken = try await newChallengeToken()
+
+    let response = try await api.signUp(challengeToken: challengeToken, identifier: identifier)
 
     try await update(action: response.action, challengeToken: response.challengeToken)
 
@@ -72,6 +70,14 @@ final class FlowContext {
     await session.save(tokens)
   }
 
+  private func newChallengeToken() async throws -> String {
+    guard let clientId else {
+      return try cache.requireChallengeToken()
+    }
+
+    return try await startFlow(clientId: clientId)
+  }
+
   private func currentOrNewChallengeToken() async throws -> String {
     if let challengeToken = cache.challengeToken, !cache.isCompleted {
       return challengeToken
@@ -88,7 +94,6 @@ final class FlowContext {
     let codeVerifier = try Self.generateCodeVerifier()
 
     let response = try await api.start(
-      actionCode: Self.actionCode,
       clientId: clientId,
       codeChallenge: Self.codeChallenge(for: codeVerifier)
     )
